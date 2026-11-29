@@ -31,6 +31,7 @@ namespace CookBook
         public static ConfigEntry<bool> PreventCorruptedCrafting;
         public static ConfigEntry<bool> ShowCorruptedResults;
         public static ConfigEntry<bool> ShowMultistepPartials;
+        public static ConfigEntry<bool> EnableScoreboardViewer;
         internal static ConfigEntry<IndexSortMode> InternalSortOrder;
         internal static Dictionary<ItemTier, ConfigEntry<TierPriority>> TierPriorities = new();
 
@@ -69,6 +70,13 @@ namespace CookBook
                 "Show Multistep Partials",
                 false,
                 "Scoreboard viewer: also mark recipes partial when an ingredient is itself partial or craftable."
+            );
+
+            EnableScoreboardViewer = Config.Bind(
+                "General",
+                "Scoreboard Recipe List",
+                true,
+                "Recipe list under each player in the TAB scoreboard. Off skips all of its work during a stage."
             );
 
             AllowMultiplayerPooling = Config.Bind(
@@ -156,7 +164,13 @@ namespace CookBook
             ObjectiveTracker.Init();
             CraftUI.Crafting.Init(Log); // Initialize craft UI injection
             RecipeViewer.Init(Log);
-            CraftUI.InitScoreboard();
+            // off means no hooks, no panel and no compute in a stage
+            if (EnableScoreboardViewer.Value) CraftUI.InitScoreboard();
+            EnableScoreboardViewer.SettingChanged += (_, _) =>
+            {
+                if (EnableScoreboardViewer.Value) CraftUI.InitScoreboard();
+                else CraftUI.ShutdownScoreboard();
+            };
             UIBundle.Init(Log, System.IO.Path.GetDirectoryName(Info.Location)); // Prefabs
 
             // VanillaCraftingTrace.Init(Log);

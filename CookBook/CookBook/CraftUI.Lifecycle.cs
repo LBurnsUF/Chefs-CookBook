@@ -308,12 +308,16 @@ namespace CookBook
             _cachedDropdownOwner = null;
 
             DeselectCurrentPath();
+            DetachPinButton();
             if (_selectionReticle != null) _selectionReticle.gameObject.SetActive(false);
 
             if (_searchInputField != null) _searchInputField.text = string.Empty;
 
-            var scroll = _recipeListContent ? _recipeListContent.GetComponentInParent<ScrollRect>() : null;
+            var scroll = _recipeListContent ? _recipeListContent.GetComponentInParent<ScrollRect>(true) : null;
             if (scroll != null) scroll.verticalNormalizedPosition = 1f;
+
+            // the open row just collapsed
+            LayOutWindow();
         }
 
         // drops the built panel, next attach builds fresh
@@ -357,7 +361,10 @@ namespace CookBook
             _searchInputField = null;
             _repeatInputField = null;
 
-            _recipeRowUIs.Clear();
+            _shownEntries.Clear();
+            _liveRows.Clear();
+            _freeRows.Clear();
+            _listGaps.Clear();
             _slotPools.Clear();
             ClearButtonRefs();
 

@@ -17,6 +17,8 @@ namespace CookBook
             if (!root) return;
             AddGamepadAction(root, "UITabRight", FocusCookBook);
             AddGamepadAction(root, "UITabLeft", FocusVanilla);
+            // X pins or unpins the row the gamepad is on
+            AddGamepadAction(root, "UISubmitAlt", OnPinClicked);
         }
 
         private void AddGamepadAction(GameObject root, string action, UnityAction cb)
@@ -70,11 +72,9 @@ namespace CookBook
         {
             _navOrder.Clear();
 
-            foreach (var row in _recipeRowUIs)
+            foreach (var runtime in _liveRows)
             {
-                if (!row.RowGO || !row.RowGO.activeSelf) continue;
-                var runtime = row.RowGO.GetComponent<RecipeRowRuntime>();
-                if (!runtime || !runtime.View.RowTopButton) continue;
+                if (!runtime.View.RowTopButton) continue;
 
                 _navOrder.Add(runtime.View.RowTopButton);
 

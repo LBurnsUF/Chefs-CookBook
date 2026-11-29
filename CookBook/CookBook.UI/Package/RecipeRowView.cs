@@ -19,5 +19,6 @@ namespace CookBook
         public TextMeshProUGUI ItemLabel;
         public TextMeshProUGUI DepthText;
         public TextMeshProUGUI PathsText;
+        public RectTransform PinSlot;
     }
 }

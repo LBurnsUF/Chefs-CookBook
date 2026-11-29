@@ -112,15 +112,7 @@ namespace CookBook
         {
             if (_recipeListContent == null) return;
 
-            bool anyShown = false;
-            foreach (var row in _recipeRowUIs)
-            {
-                if (row.RowGO != null && row.RowGO.activeSelf)
-                {
-                    anyShown = true;
-                    break;
-                }
-            }
+            bool anyShown = _shownEntries.Count > 0;
 
             if (anyShown)
             {
@@ -138,7 +130,7 @@ namespace CookBook
             _emptyRow.transform.SetParent(_recipeListContent, false);
             _emptyRow.transform.SetAsLastSibling();
             _emptyRow.gameObject.SetActive(true);
-            _emptyRow.View.ItemLabel.text = _recipeRowUIs.Count == 0 ? "NONE" : "FILTER TOO NARROW";
+            _emptyRow.View.ItemLabel.text = LastCraftables == null || LastCraftables.Count == 0 ? "NONE" : "FILTER TOO NARROW";
         }
 
         internal static void BindEmptyRow(RecipeRowRuntime runtime)
@@ -169,8 +161,13 @@ namespace CookBook
         internal void OnRowTopHighlightChanged(RecipeRowRuntime runtime, bool lit)
         {
             if (!runtime || !runtime.View.RowTop) return;
-            if (lit) AttachReticleTo(runtime.View.RowTop);
-            if (lit && _cutDown) AttachPinButton(runtime);
+            if (lit)
+            {
+                AttachReticleTo(runtime.View.RowTop);
+                // the CHEF only offers unpin, on pinned rows
+                if (_cutDown || (runtime.Entry != null && ObjectiveTracker.IsPinned(runtime.Entry.ResultIndex))) AttachPinButton(runtime);
+                else DetachPinButton();
+            }
             else if (IsReticleAttachedTo(runtime.View.RowTop))
             {
                 if (_selectedAnchor) AttachReticleTo(_selectedAnchor);

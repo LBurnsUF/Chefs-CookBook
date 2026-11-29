@@ -146,6 +146,7 @@ namespace CookBook
     {
         internal ScrollRect Scroll;
         internal float PadTop;
+        internal System.Action Settled;
         private float _settled;
 
         private void LateUpdate()
@@ -172,6 +173,7 @@ namespace CookBook
             Scroll.StopMovement();
             content.anchoredPosition = new Vector2(content.anchoredPosition.x, target);
             _settled = target;
+            Settled?.Invoke();
         }
     }
 

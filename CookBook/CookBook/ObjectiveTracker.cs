@@ -238,12 +238,12 @@ namespace CookBook
             return master && master.inventory ? InventoryTracker.GetUnifiedStacksFor(master.inventory) : null;
         }
 
-        // vanilla eases strips over seconds and stalls while paused, pins snap
+        // vanilla eases strips over seconds and stalls while paused, ours snap
         private static void OnRunObjectiveAnimations(On.RoR2.UI.ObjectivePanelController.orig_RunObjectiveAnimations orig, ObjectivePanelController self)
         {
             foreach (var anim in (IList)StripAnimationsField.GetValue(self))
             {
-                if (AnimTrackerField.GetValue(anim) is ChefObjectiveTracker { Snaps: true }) AnimPercentField.SetValue(anim, 1f);
+                if (AnimTrackerField.GetValue(anim) is ChefObjectiveTracker) AnimPercentField.SetValue(anim, 1f);
             }
             orig(self);
         }
@@ -294,12 +294,7 @@ namespace CookBook
         {
             private ObjectiveToken MyToken => sourceDescriptor.source as ObjectiveToken;
 
-            internal bool Snaps;
-
             protected override bool IsDirty() => MyToken != null && cachedString != GenerateString();
-
-            // the token is gone by the time it leaves, so remember now
-            protected override void OnStripSet() => Snaps = MyToken && MyToken.IsPin;
 
             protected override string GenerateString()
             {

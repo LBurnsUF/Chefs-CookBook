@@ -23,8 +23,17 @@ namespace CookBook
             EnsurePathRowTemplate();
             EnsureSharedDropdown();
             EnsureSharedHoverRect();
+            EnsurePinButton(cbRT);
 
             _skeletonBuilt = true;
+        }
+
+        // one pin button, it moves to the hovered row
+        private void EnsurePinButton(RectTransform cbRT)
+        {
+            _pinButton = CreateCanonButton("PinButton", cbRT, "Pin");
+            _pinButton.Button.onClick.AddListener(OnPinClicked);
+            _pinButton.Button.gameObject.SetActive(false);
         }
 
         internal void CookBookSkeleton(RectTransform cookbookRoot)
@@ -50,6 +59,7 @@ namespace CookBook
             var snap = scroll.gameObject.AddComponent<RowSnapScroll>();
             snap.Scroll = scroll;
             snap.PadTop = _recipeListContent.GetComponent<VerticalLayoutGroup>().padding.top;
+            snap.Settled = OnListScrolled;
 
             _searchInputField = view.SearchInput;
             _searchInputField.onValueChanged.AddListener(_ => RefreshUIVisibility());
@@ -133,6 +143,12 @@ namespace CookBook
             {
                 view.DepthText.gameObject.SetActive(false);
                 view.PathsText.gameObject.SetActive(false);
+
+                // depth is hidden here, the pin takes its spot
+                view.PinSlot.anchorMin = new Vector2(0.5f, 0.5f);
+                view.PinSlot.anchorMax = Vector2.one;
+                view.PinSlot.offsetMin = new Vector2(0f, 2f);
+                view.PinSlot.offsetMax = new Vector2(0f, -2f);
             }
 
             var runtime = rowGO.AddComponent<RecipeRowRuntime>();

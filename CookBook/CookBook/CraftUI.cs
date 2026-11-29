@@ -7,11 +7,5 @@ namespace CookBook
     internal sealed partial class CraftUI
     {
         internal static ManualLogSource _log;
-
-        internal struct RecipeRowUI
-        {
-            public CraftableEntry Entry;
-            public GameObject RowGO;
-        }
     }
 }

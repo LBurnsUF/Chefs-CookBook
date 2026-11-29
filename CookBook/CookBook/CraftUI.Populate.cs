@@ -23,7 +23,7 @@ namespace CookBook
         {
             var scrollRect = _recipeListContent.GetComponentInParent<ScrollRect>();
 
-            bool hasItems = _recipeListContent.childCount > 0;
+            bool hasItems = _liveRows.Count > 0;
             float previousScrollPos = (scrollRect != null && hasItems) ? scrollRect.verticalNormalizedPosition : 1f;
 
             if (_selectionReticle != null)
@@ -71,63 +71,26 @@ namespace CookBook
             _selectedAnchor = null;
             _currentHoveredPath = null;
 
-            _recipeRowUIs.Clear();
-
             // let the caller store the routine handle first
             yield return null;
 
             // ---------------- Rebind rows ----------------
-            // reuse rows in place, only build what is missing
-            int used = 0;
-            RecipeRowRuntime rowToRestore = null;
-            var frame = System.Diagnostics.Stopwatch.StartNew();
+            // every row back to the pool, the window binds what it needs
+            foreach (var row in _liveRows) ReleaseRow(row);
+            _liveRows.Clear();
 
-            if (craftables != null)
-            {
-                foreach (var entry in craftables)
-                {
-                    if (entry == null) continue;
-
-                    var runtime = used < _recipeListContent.childCount
-                        ? _recipeListContent.GetChild(used).GetComponent<RecipeRowRuntime>()
-                        : CreateRecipeRow(_recipeListContent);
-                    used++;
-                    if (runtime == null) continue;
-
-                    BindRecipeRow(runtime, entry);
-                    _recipeRowUIs.Add(new RecipeRowUI { Entry = entry, RowGO = runtime.gameObject });
-
-                    if (previousEntry != null && AreEntriesSame(previousEntry, entry))
-                    {
-                        rowToRestore = runtime;
-                    }
-
-                    if (frame.Elapsed.TotalMilliseconds > BuildBudgetMs)
-                    {
-                        yield return null;
-                        frame.Restart();
-                    }
-                }
-            }
-
-            // leftovers hidden first so layout skips them this frame
-            for (int i = _recipeListContent.childCount - 1; i >= used; i--)
-            {
-                var child = _recipeListContent.GetChild(i).gameObject;
-                child.SetActive(false);
-                UnityEngine.Object.Destroy(child);
-            }
-
-            // reused rows keep old filter state
-            RecipeFilter.ApplyFiltersToUI(_recipeRowUIs, _searchInputField ? _searchInputField.text : null, _category);
+            RecipeFilter.FilterEntries(craftables, _searchInputField ? _searchInputField.text : null, _category, _shownEntries, !_cutDown);
             RefreshEmptyRow();
+            LayOutWindow();
 
             LayoutRebuilder.ForceRebuildLayoutImmediate(_recipeListContent);
             PixelSnap(_recipeListContent);
 
             // closed mid build, stay collapsed
-            if (rowToRestore != null && _currentController != null)
+            int restoreIndex = previousEntry != null && _currentController != null ? _shownEntries.FindIndex(e => AreEntriesSame(previousEntry, e)) : -1;
+            if (restoreIndex >= 0)
             {
+                var rowToRestore = LiveRowFor(restoreIndex);
                 ToggleRecipeRow(rowToRestore);
 
                 // paths build over frames
@@ -173,7 +136,119 @@ namespace CookBook
             RebuildNavigation();
 
             sw.Stop();
-            _log.LogInfo($"CraftUI: PopulateRecipeList completed in {sw.ElapsedMilliseconds}ms, {used} rows");
+            _log.LogInfo($"CraftUI: PopulateRecipeList completed in {sw.ElapsedMilliseconds}ms, {_shownEntries.Count} entries, {_liveRows.Count} rows");
+        }
+
+        // only rows around the view exist, gaps stand in for the rest
+        internal void LayOutWindow()
+        {
+            if (!_recipeListContent || _recipeRowTemplate == null) return;
+
+            var scroll = _recipeListContent.GetComponentInParent<ScrollRect>(true);
+            var viewport = scroll.viewport ? scroll.viewport : (RectTransform)scroll.transform;
+            float rowHeight = _recipeRowTemplate.GetComponent<RecipeRowRuntime>().CollapsedHeight;
+            int count = _shownEntries.Count;
+            int open = _openRow ? _shownEntries.IndexOf(_openRow.Entry) : -1;
+            float extra = open >= 0 ? _openRow.View.RowLayoutElement.preferredHeight - rowHeight : 0f;
+
+            // a spare row past each edge for the gamepad to step onto
+            int size = Mathf.CeilToInt(viewport.rect.height / rowHeight) + 2;
+            int top = RowAtOffset(scroll.content.anchoredPosition.y, rowHeight, open, extra);
+            int first = Mathf.Clamp(top - 1, 0, Mathf.Max(0, count - size));
+            int last = Mathf.Min(count, first + size) - 1;
+
+            // rows already on an entry keep it, leftovers go back to the pool
+            _rowScratch.Clear();
+            _rowScratch.AddRange(_liveRows);
+            _liveRows.Clear();
+
+            int sibling = 0, placed = 0, gap = 0;
+
+            void PlaceGap(int rows)
+            {
+                if (gap == _listGaps.Count) _listGaps.Add(CreateInternal("ListGap", _recipeListContent, typeof(RectTransform), typeof(LayoutElement)).GetComponent<LayoutElement>());
+                var spacer = _listGaps[gap++];
+                spacer.preferredHeight = rows * rowHeight;
+                spacer.gameObject.SetActive(true);
+                spacer.transform.SetSiblingIndex(sibling++);
+            }
+
+            void PlaceRow(int index)
+            {
+                if (index > placed) PlaceGap(index - placed);
+                var row = TakeRow(_shownEntries[index]);
+                row.transform.SetSiblingIndex(sibling++);
+                // the CHEF list leads with your pins, tinted apart
+                SetPinnedFill(row.View, !_cutDown && ObjectiveTracker.IsPinned(row.Entry.ResultIndex));
+                _liveRows.Add(row);
+                placed = index + 1;
+            }
+
+            // the open row stays alive off the window, its paths keep their selection
+            if (open >= 0 && open < first) PlaceRow(open);
+            for (int i = first; i <= last; i++) PlaceRow(i);
+            if (open > last) PlaceRow(open);
+            if (count > placed) PlaceGap(count - placed);
+
+            foreach (var row in _rowScratch) ReleaseRow(row);
+            _rowScratch.Clear();
+            for (; gap < _listGaps.Count; gap++) _listGaps[gap].gameObject.SetActive(false);
+        }
+
+        // row at the top of the view, the open row's paths count toward it
+        private static int RowAtOffset(float offset, float rowHeight, int open, float extra)
+        {
+            int row = Mathf.FloorToInt((offset + 0.5f) / rowHeight);
+            if (open >= 0 && row > open) row = Mathf.Max(open, Mathf.FloorToInt((offset + 0.5f - extra) / rowHeight));
+            return row;
+        }
+
+        private RecipeRowRuntime TakeRow(CraftableEntry entry)
+        {
+            for (int i = 0; i < _rowScratch.Count; i++)
+            {
+                if (_rowScratch[i].Entry != entry) continue;
+                var kept = _rowScratch[i];
+                _rowScratch.RemoveAt(i);
+                return kept;
+            }
+            return AcquireRow(entry);
+        }
+
+        // the live row for index, bound from the pool when it's off the window
+        private RecipeRowRuntime LiveRowFor(int index)
+        {
+            var entry = _shownEntries[index];
+            foreach (var row in _liveRows) if (row.Entry == entry) return row;
+
+            var bound = AcquireRow(entry);
+            _liveRows.Add(bound);
+            return bound;
+        }
+
+        private RecipeRowRuntime AcquireRow(CraftableEntry entry)
+        {
+            var row = _freeRows.Count > 0 ? _freeRows.Pop() : CreateRecipeRow(_recipeListContent);
+            row.gameObject.SetActive(true);
+            BindRecipeRow(row, entry);
+            return row;
+        }
+
+        // back to the pool, the pin and cached paths belong to the old entry
+        private void ReleaseRow(RecipeRowRuntime row)
+        {
+            if (row == _pinRow) DetachPinButton();
+            if (_cachedDropdownOwner == row) _cachedDropdownOwner = null;
+
+            row.gameObject.SetActive(false);
+            _freeRows.Push(row);
+        }
+
+        // the window follows the scroll
+        private void OnListScrolled()
+        {
+            LayOutWindow();
+            RebuildNavigation();
         }
 
         internal void PopulateDropdown(RectTransform contentRoot, RecipeRowRuntime owner)

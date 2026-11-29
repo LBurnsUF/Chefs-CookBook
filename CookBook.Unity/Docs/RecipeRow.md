@@ -12,10 +12,11 @@ RecipeRow                  RectTransform (top stretch, 70 tall), VerticalLayoutG
 │  │  └─ Arrow             TextMeshProUGUI ">", 32, centered
 │  ├─ ItemSlot             nested ResultSlot prefab, 58 x 58, left middle at x 68
 │  ├─ Label                HGTextMeshProUGUI "NAME", 24, centered, ellipsis
-│  │                       stretches from x 136 to 152 short of the right edge
-│  ├─ MetaData             142 x 58, right middle
+│  │                       stretches from x 136 to 158 short of the right edge
+│  ├─ MetaData             142 x 58, right middle, 6 in from the edge
 │  │  ├─ MinimumDepth      TextMeshProUGUI "Depth: 0", 16, bottom right, sits 6 above the middle
-│  │  └─ AvailablePaths    TextMeshProUGUI "Paths: 0", 16, top right, sits 6 below the middle
+│  │  ├─ AvailablePaths    TextMeshProUGUI "Paths: 0", 16, top right, sits 6 below the middle
+│  │  └─ PinSlot           56 x 28, right middle at x -84, left of the text
 │  └─ BorderGroup_Tapered  LayoutElement (ignore layout), TaperedLine top and bottom (209, 209, 210, 200), 1 tall
 └─ DropdownMountPoint      LayoutElement (0 tall), top stretch
 ```
@@ -30,6 +31,7 @@ RecipeRow                  RectTransform (top stretch, 70 tall), VerticalLayoutG
 - `ItemLabel` → `Label`
 - `DepthText` → `MinimumDepth`
 - `PathsText` → `AvailablePaths`
+- `PinSlot` → `PinSlot`
 - `DropdownMountPoint` → `DropdownMountPoint`
 - `DropdownLayoutElement` → the `LayoutElement` on `DropdownMountPoint`
 
@@ -44,6 +46,8 @@ RecipeRow                  RectTransform (top stretch, 70 tall), VerticalLayoutG
 - `requiredTopLayer` on the button, which belongs to each vanilla panel.
 - The vanilla result outlines, which are copied into `ItemSlot` the same way as for `ResultSlot`.
 - The text values, the item icon and the expanded height, set per recipe.
+- The pin button, moved into `PinSlot` of the hovered row. The scoreboard template moves the slot to the top right half of `MetaData`, where its hidden depth text sits.
+- A gold tint on the hitbox for pinned recipes in the CHEF list.
 
 **Arrow**
 - It always shows `>`. Expanding rotates it 90 degrees clockwise to point down, so both states use the same glyph at the same size.
@@ -51,7 +55,7 @@ RecipeRow                  RectTransform (top stretch, 70 tall), VerticalLayoutG
 
 ## Rules
 
-- **Keep the hitbox `Image` on `RowTop`**, with `raycastTarget` on and alpha 0. It's what the button clicks on.
+- **Keep the hitbox `Image` on `RowTop`**, with `raycastTarget` on and alpha 0. It's what the button clicks on, and pinned rows tint it at runtime.
 - **Leave `CookBookButton.transition` at None.** The row draws its own highlight.
 - **The root height is the collapsed height.** Change it together with both `LayoutElement` heights.
 - **Leave the fonts empty.** The game's default font fills in at runtime.

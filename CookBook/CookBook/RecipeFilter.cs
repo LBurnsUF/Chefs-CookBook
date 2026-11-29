@@ -14,20 +14,33 @@ internal static class RecipeFilter
         { RecipeFilterCategory.Utility, ItemTag.Utility }
     };
 
-    public static void ApplyFiltersToUI(List<CraftUI.RecipeRowUI> rows, string searchTerm, RecipeFilterCategory category)
+    // the entries that pass search and category, in list order
+    public static void FilterEntries(IReadOnlyList<CraftableEntry> entries, string searchTerm, RecipeFilterCategory category, List<CraftableEntry> shown, bool pinnedFirst)
     {
-        if (rows == null) return;
+        shown.Clear();
+        if (entries == null) return;
 
         string term = searchTerm?.Trim().ToLowerInvariant();
 
-        foreach (var row in rows)
+        foreach (var entry in entries)
         {
-            if (row.RowGO == null) continue;
+            if (entry == null) continue;
 
-            bool searchMatch = string.IsNullOrEmpty(term) || EntryMatchesSearch(row.Entry, term);
-            bool filterMatch = EntryMatchesFilter(row.Entry, category);
+            bool searchMatch = string.IsNullOrEmpty(term) || EntryMatchesSearch(entry, term);
+            bool filterMatch = EntryMatchesFilter(entry, category);
 
-            row.RowGO.SetActive(searchMatch && filterMatch);
+            if (searchMatch && filterMatch) shown.Add(entry);
+        }
+
+        // pinned recipes lead, the rest keep their order
+        if (!pinnedFirst) return;
+        int pinned = 0;
+        for (int i = 0; i < shown.Count; i++)
+        {
+            if (!ObjectiveTracker.IsPinned(shown[i].ResultIndex)) continue;
+            var entry = shown[i];
+            shown.RemoveAt(i);
+            shown.Insert(pinned++, entry);
         }
     }
 

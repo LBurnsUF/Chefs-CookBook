@@ -56,7 +56,12 @@ namespace CookBook
 
         internal static Sprite _solidPointSprite;
 
-        internal readonly List<RecipeRowUI> _recipeRowUIs = new();
+        // filtered entries, only the window around the view has rows
+        internal readonly List<CraftableEntry> _shownEntries = new();
+        internal readonly List<RecipeRowRuntime> _liveRows = new();
+        internal readonly Stack<RecipeRowRuntime> _freeRows = new();
+        internal readonly List<LayoutElement> _listGaps = new();
+        private readonly List<RecipeRowRuntime> _rowScratch = new();
 
         internal System.Reflection.MethodInfo _onIngredientsChangedMethod;
 

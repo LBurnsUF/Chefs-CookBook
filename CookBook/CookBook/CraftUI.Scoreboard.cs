@@ -82,6 +82,7 @@ namespace CookBook
         // the strip the gamepad is on, its list opens and takes focus
         private void OpenSelectedStrip(ScoreboardController controller)
         {
+            if (!CookBook.EnableScoreboardViewer.Value) return;
             var es = controller.GetComponent<MPEventSystemLocator>().eventSystem;
             var selected = es ? es.currentSelectedGameObject : null;
             var strip = selected ? selected.GetComponentInParent<ScoreboardStrip>() : null;
@@ -91,19 +92,17 @@ namespace CookBook
             if (_expandedStrip == strip) FocusCookBook();
         }
 
-        // built with the HUD and kept filled with your list, TAB only shows it
+        // built with the HUD and left off, opening a strip fills it
         private void Prefetch(HUD hud)
         {
-            if (hud != GetFirstUserHud() || !EnsureBuilt(hud) || _expandedStrip != null) return;
-
-            var local = LocalUserManager.GetFirstLocalUser()?.cachedMaster;
-            if (local && local != _filledMaster) Fill(local);
+            if (hud != GetFirstUserHud()) return;
+            EnsureBuilt(hud);
         }
 
-        // pickups refresh whoever is filled, once they settle
+        // pickups refresh the open list, once they settle
         private void OnInventoryChanged(Inventory inv)
         {
-            if (_runner == null || !_filledMaster || inv != _filledMaster.inventory) return;
+            if (!_expandedStrip || !_filledMaster || inv != _filledMaster.inventory) return;
             if (_refreshRoutine != null) _runner.StopCoroutine(_refreshRoutine);
             _refreshRoutine = _runner.StartCoroutine(RefreshAfterDelay());
         }
@@ -117,6 +116,7 @@ namespace CookBook
 
         internal void ToggleStrip(ScoreboardStrip strip)
         {
+            if (!CookBook.EnableScoreboardViewer.Value) return;
             bool same = _expandedStrip == strip;
             Collapse();
             if (!same) Expand(strip);
@@ -155,8 +155,8 @@ namespace CookBook
             // clicked in, stays up after TAB is let go, next TAB closes it
             hud.shouldForceScoreboardToggle = true;
 
-            // your list is usually filled already
-            if (master != _filledMaster) Fill(master);
+            // computed on open, nothing runs while it's closed
+            Fill(master);
 
             SetSoloPause(true);
         }
@@ -164,6 +164,7 @@ namespace CookBook
         internal void Collapse()
         {
             _expandedStrip = null;
+            _refreshRoutine = null;
             if (_cookbookRoot != null) Hide();
             if (_spacer) _spacer.gameObject.SetActive(false);
 
@@ -245,11 +246,6 @@ namespace CookBook
 
             AcquireTemplates(_wokPanel, cbRT);
 
-            // one pin button, it moves to the open row
-            _pinButton = CreateCanonButton("PinButton", cbRT, "Pin");
-            _pinButton.Button.onClick.AddListener(OnPinClicked);
-            _pinButton.Button.gameObject.SetActive(false);
-
             // no crafting here, the list takes the footer's room
             var view = _cookbookRoot.GetComponentInChildren<PanelView>(true);
             view.CraftSlot.parent.gameObject.SetActive(false);
@@ -285,9 +281,6 @@ namespace CookBook
             // same layer the strip buttons answer to
             _vanillaTopLayer = hud.scoreboardPanel.GetComponent<UILayerKey>();
             BindTopLayer(_vanillaTopLayer, true);
-
-            // X pins the row the gamepad is on
-            AddGamepadAction(_cookbookRoot, "UISubmitAlt", OnPinClicked);
         }
 
         // over the spacer, at the space left
@@ -297,8 +290,12 @@ namespace CookBook
             follow.Target = _spacer;
             follow.Sync();
 
-            var listRT = (RectTransform)_recipeListContent.GetComponentInParent<ScrollRect>().transform;
+            var listRT = (RectTransform)_recipeListContent.GetComponentInParent<ScrollRect>(true).transform;
             listRT.sizeDelta = new Vector2(listRT.sizeDelta.x, height + listRT.anchoredPosition.y - ListBottomMargin);
+
+            // the window size follows the list height
+            LayOutWindow();
+            RebuildNavigation();
 
             var vanillaProvider = _cookbookRoot.transform.parent.GetComponentInParent<MPEventSystemProvider>();
             _eventSystemProvider.eventSystem = vanillaProvider ? vanillaProvider.resolvedEventSystem : null;
@@ -312,9 +309,10 @@ namespace CookBook
             SetShown(false);
         }
 
-        // the group also hides the vanilla button clones, they carry canvases of their own
+        // off while closed so its rows cost nothing, the group also hides the vanilla button clones
         private void SetShown(bool shown)
         {
+            _cookbookRoot.SetActive(shown);
             var group = _cookbookRoot.GetComponent<CanvasGroup>();
             group.alpha = shown ? 1f : 0f;
             group.interactable = shown;
@@ -327,7 +325,7 @@ namespace CookBook
         // whole rows only, the leftover goes back to the scoreboard
         private float FitRows(float height)
         {
-            var listRT = (RectTransform)_recipeListContent.GetComponentInParent<ScrollRect>().transform;
+            var listRT = (RectTransform)_recipeListContent.GetComponentInParent<ScrollRect>(true).transform;
             var pad = _recipeListContent.GetComponent<VerticalLayoutGroup>().padding;
             float rowHeight = _recipeRowTemplate.GetComponent<RecipeRowRuntime>().CollapsedHeight;
 
@@ -349,24 +347,47 @@ namespace CookBook
         private void AttachPinButton(RecipeRowRuntime runtime)
         {
             if (!_pinButton.Button) return;
+            DetachPinButton();
             _pinRow = runtime;
 
             var rt = (RectTransform)_pinButton.Button.transform;
-            rt.SetParent(runtime.View.DepthText.transform.parent, false);
-            rt.anchorMin = new Vector2(0.5f, 0.5f);
-            rt.anchorMax = new Vector2(1f, 1f);
-            rt.offsetMin = new Vector2(0f, 2f);
-            rt.offsetMax = new Vector2(0f, -2f);
+            rt.SetParent(runtime.View.PinSlot, false);
+            rt.anchorMin = Vector2.zero;
+            rt.anchorMax = Vector2.one;
+            rt.offsetMin = Vector2.zero;
+            rt.offsetMax = Vector2.zero;
 
-            _pinButton.Label.text = ViewingSelf ? (ObjectiveTracker.IsPinned(runtime.Entry.ResultIndex) ? "Unpin" : "Pin") : "Ask";
+            if (!_cutDown) _pinButton.Label.text = "Unpin";
+            else _pinButton.Label.text = ViewingSelf ? (ObjectiveTracker.IsPinned(runtime.Entry.ResultIndex) ? "Unpin" : "Pin") : "Ask";
             rt.gameObject.SetActive(true);
+        }
+
+        // off its row
+        private void DetachPinButton()
+        {
+            if (_pinRow && _pinButton.Button)
+            {
+                _pinButton.Button.transform.SetParent(_cookbookRoot.transform, false);
+                _pinButton.Button.gameObject.SetActive(false);
+            }
+            _pinRow = null;
         }
 
         // your pins go to objectives, an ally's become a request to them
         private void OnPinClicked()
         {
             var entry = _pinRow ? _pinRow.Entry : null;
-            if (entry == null || !_filledMaster) return;
+            if (entry == null) return;
+
+            // the CHEF list only unpins, the row drops back to its usual place
+            if (!_cutDown)
+            {
+                ObjectiveTracker.TogglePin(entry);
+                DetachPinButton();
+                RefreshUIVisibility();
+                return;
+            }
+            if (!_filledMaster) return;
 
             if (ViewingSelf)
             {

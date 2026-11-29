@@ -122,6 +122,7 @@ namespace CookBook
             {
                 CollapseRow(runtime);
                 _openRow = null;
+                LayOutWindow();
                 RebuildNavigation();
                 return;
             }
@@ -130,6 +131,7 @@ namespace CookBook
 
             ExpandRow(runtime);
             _openRow = runtime;
+            LayOutWindow();
             RebuildNavigation();
         }
 
@@ -210,6 +212,14 @@ namespace CookBook
             view.ArrowText.rectTransform.localRotation = expanded ? Quaternion.Euler(0f, 0f, -90f) : Quaternion.identity;
         }
 
+        private static readonly Color PinnedFill = new Color32(206, 198, 143, 35);
+
+        internal static void SetPinnedFill(RecipeRowView view, bool pinned)
+        {
+            var fill = view.RowTop.GetComponent<Image>();
+            if (fill) fill.color = pinned ? PinnedFill : Color.clear;
+        }
+
         // Path Selection Logic
         internal void DeselectCurrentPath()
         {
@@ -269,7 +279,16 @@ namespace CookBook
 
         internal void RefreshUIVisibility()
         {
-            RecipeFilter.ApplyFiltersToUI(_recipeRowUIs, _searchInputField?.text, _category);
+            RecipeFilter.FilterEntries(LastCraftables, _searchInputField?.text, _category, _shownEntries, !_cutDown);
+
+            // a filtered out row can't stay open
+            if (_openRow != null && !_shownEntries.Contains(_openRow.Entry))
+            {
+                CollapseRow(_openRow);
+                _openRow = null;
+            }
+
+            LayOutWindow();
             RefreshEmptyRow();
             RebuildNavigation();
 
