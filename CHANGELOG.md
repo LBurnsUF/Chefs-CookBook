@@ -3,6 +3,18 @@ Dates are listed in `MM/DD/YY` format.
 
 ---
 
+## v1.4.1 - 11/28/26
+### Added
+- Scoreboard Recipe List setting, off skips all of its work.
+- Pinned recipes lead the CHEF list, unpin from the row.
+### Fixed
+- FPS loss in stages from the TAB list.
+- CHEF row hover reticle not showing.
+### Changed
+- CookBook objectives appear and clear instantly.
+
+---
+
 ## v1.4.0 - 11/22/26
 ### Added
 - Recipe list under each player in the TAB scoreboard.

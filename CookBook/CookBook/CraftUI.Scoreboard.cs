@@ -29,6 +29,7 @@ namespace CookBook
         private bool _paused;
         private ButtonParts _pinButton;
         private RecipeRowRuntime _pinRow;
+        private static bool _warmed;
 
         internal static void InitScoreboard()
         {
@@ -97,6 +98,12 @@ namespace CookBook
         {
             if (hud != GetFirstUserHud()) return;
             EnsureBuilt(hud);
+
+            // the first compute is cold, take it once while you spawn in
+            var local = LocalUserManager.GetFirstLocalUser()?.cachedMaster;
+            if (_warmed || !local) return;
+            RecipeViewer.Compute(local, out _);
+            _warmed = true;
         }
 
         // pickups refresh the open list, once they settle
@@ -165,7 +172,8 @@ namespace CookBook
         {
             _expandedStrip = null;
             _refreshRoutine = null;
-            if (_cookbookRoot != null) Hide();
+            // TAB closing with no list open has nothing to reset
+            if (_cookbookRoot != null && _cookbookRoot.activeSelf) Hide();
             if (_spacer) _spacer.gameObject.SetActive(false);
 
             if (_inspectPanel) _inspectPanel.SetActive(true);
