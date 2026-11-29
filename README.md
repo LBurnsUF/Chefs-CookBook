@@ -72,15 +72,6 @@ Instead of mentally tracking multi-step recipes or juggling Wiki tabs, CookBook 
 > Future updates may introduce pooling for recipe rows if necessary.
 
 
-## Development Status
-
-**paused**!
-Will continue in the interim between semesters in a few weeks! 
-
-Planned features include:
-
-- Visual polish and UI refinements for UI frontend (this is my first mod, and Unity UI is painful)
-
 ---
 
 ## Compatibility
