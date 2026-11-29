@@ -55,20 +55,6 @@ Instead of mentally tracking multi-step recipes or juggling Wiki tabs, CookBook 
 - Hold TAB and click a player to open their recipe list, it stays open until TAB is pressed again
 - Hover a recipe and press **Pin** to track it in *Objectives*, or **Ask** on an ally's list
 
-
-## Technical Overview
-
-- Extensive use of templating to maximize rendering performance
-- No prefabs baked into the scene
-- Minimal layout group usage for predictable behavior
-
-### UI Architecture
-
-- Dynamic layout groups
-- Content size fitting for automatic row expansion
-- Explicit hierarchy control for stable rendering
-- UI logic structured to avoid per-frame allocations (no performance dips)
-
 ---
 
 ## Compatibility
