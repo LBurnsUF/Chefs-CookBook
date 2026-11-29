@@ -69,9 +69,6 @@ Instead of mentally tracking multi-step recipes or juggling Wiki tabs, CookBook 
 - Explicit hierarchy control for stable rendering
 - UI logic structured to avoid per-frame allocations (no performance dips)
 
-> Future updates may introduce pooling for recipe rows if necessary.
-
-
 ---
 
 ## Compatibility
